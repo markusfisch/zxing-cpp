@@ -33,15 +33,11 @@ namespace ZXing::Test {
 static int failed = 0;
 static int extra = 0;
 static int totalImageLoadTime = 0;
+static double totalUEC = 0;
 
 static std::string Abbrev(std::string_view str, size_t maxLength)
 {
 	return str.size() <= maxLength ? std::string(str) : std::string(str.substr(0, maxLength)) + "...";
-}
-
-static bool isImage(const fs::path& path)
-{
-	return Contains({".webp", ".png", ".jpg", ".pgm", ".gif"}, path.extension());
 }
 
 static int timeSince(std::chrono::steady_clock::time_point startTime)
@@ -283,6 +279,7 @@ struct Test
 	Test(fs::path imgPath, const Properties& defaults)
 		: imgPath(std::move(imgPath)), props(readTestConfig(this->imgPath, defaults))
 	{
+		opts.tryDownscale(false);
 		if (auto val = prop("formats"))
 			opts.formats(BarcodeFormats(*val));
 		if (auto val = prop("eanAddOnSymbol"))
@@ -293,6 +290,10 @@ struct Test
 			opts.maxNumberOfSymbols(std::stoi(*val));
 		if (auto val = prop("returnErrors"))
 			opts.returnErrors(*val == "true");
+		if (auto val = prop("tryDownscale"))
+			opts.tryDownscale(*val == "true");
+		if (auto val = prop("tryDenoise"))
+			opts.tryDenoise(*val == "true");
 
 		search = parseTestFilter(*prop("find"));
 		if (auto val = prop("search"))
@@ -302,13 +303,10 @@ struct Test
 	void run(TestMode mode)
 	{
 		auto opts = this->opts;
-		opts.tryDownscale(false).downscaleFactor(2).downscaleThreshold(180);
-		opts.tryHarder(mode == TestMode::Slow);
-		opts.tryRotate(mode == TestMode::Slow);
-		opts.tryInvert(mode == TestMode::Slow);
-		opts.isPure(mode == TestMode::Pure);
+		if (mode == TestMode::Fast)
+			opts.tryHarder(false).tryRotate(false).tryInvert(false);
 		if (mode == TestMode::Pure)
-			opts.binarizer(Binarizer::FixedThreshold);
+			opts.binarizer(Binarizer::FixedThreshold).isPure(true);
 		// opts.maxNumberOfSymbols(1);
 
 		for (int rotation : {0, 1, 2, 3}) {
@@ -365,6 +363,10 @@ static void runBlackBoxTestDirectory(const fs::path& directory)
 			for (int rotation : {0, 1, 2, 3}) {
 				numFound.at(rotation) += Size(test.found.at(rotation));
 				auto found = test.found.at(rotation);
+				for (auto& barcode : found) {
+					if (!barcode.extra("UEC").empty())
+						totalUEC += std::stod(barcode.extra("UEC"));
+				}
 
 				if (auto val = test.prop("SequenceIndex", Size(test.props) - 1); val == "-1" && !found.empty())
 					found.push_back(MergeStructuredAppendSequence(found));
@@ -463,9 +465,10 @@ int runBlackBoxTests(const fs::path& testPathPrefix, const std::set<std::string>
 
 	int totalTime = timeSince(startTime);
 	int decodeTime = totalTime - totalImageLoadTime;
-	std::println("load time:   {} ms.", totalImageLoadTime);
-	std::println("decode time: {} ms.", decodeTime);
-	std::println("total time:  {} ms.", totalTime);
+	std::println("load time:   {} ms", totalImageLoadTime);
+	std::println("decode time: {} ms", decodeTime);
+	std::println("total time:  {} ms", totalTime);
+	std::println("total UEC:   {:.10}", totalUEC);
 	if (failed)
 		std::println("WARNING: {} tests failed.", failed);
 	if (extra)

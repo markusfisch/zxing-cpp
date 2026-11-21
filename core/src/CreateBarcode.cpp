@@ -53,8 +53,8 @@ struct CreatorOptions::Data
 // TODO: check return type
 #define ZX_PROPERTY(TYPE, NAME) \
 	const TYPE& CreatorOptions::NAME() const noexcept { return d->NAME; } \
-	CreatorOptions& CreatorOptions::NAME(TYPE v)& { return d->NAME = std::move(v), *this; } \
-	CreatorOptions&& CreatorOptions::NAME(TYPE v)&& { return d->NAME = std::move(v), std::move(*this); }
+	CreatorOptions& CreatorOptions::NAME(TYPE v)& { return d->NAME = std::move(v), d->zint.reset(), *this; } \
+	CreatorOptions&& CreatorOptions::NAME(TYPE v)&& { return d->NAME = std::move(v), d->zint.reset(), std::move(*this); }
 
 ZX_PROPERTY(BarcodeFormat, format)
 ZX_PROPERTY(std::string, options)
@@ -62,7 +62,7 @@ ZX_PROPERTY(std::string, options)
 #undef ZX_PROPERTY
 
 #define ZX_RO_PROPERTY(TYPE, NAME) \
-	std::optional<TYPE> CreatorOptions::NAME() const noexcept { return JsonGet<TYPE>(d->options, #NAME); }
+	std::optional<TYPE> CreatorOptions::NAME() const { return JsonGet<TYPE>(d->options, #NAME); }
 
 ZX_RO_PROPERTY(std::string, ecLevel);
 ZX_RO_PROPERTY(std::string, eci);
@@ -278,7 +278,7 @@ zint_symbol* CreatorOptions::zint() const
 		};
 
 		if (zint->symbology == 0)
-			throw std::invalid_argument(StrCat("Unsupported barcode format for creation: ", ToString(format())));
+			throw std::invalid_argument(StrCat("Unsupported format: ", ToString(format())));
 
 		if (format() == Code128 && gs1())
 			zint->symbology = BARCODE_GS1_128;

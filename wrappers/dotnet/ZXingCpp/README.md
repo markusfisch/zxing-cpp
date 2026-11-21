@@ -4,13 +4,6 @@ ZXingCpp is a high-performance .NET barcode reader and writer powered by [zxing-
 with a modern API. It supports all major linear and matrix barcode formats like QRCode, DataMatrix, PDF417, EAN/UPC, Code128,
 etc. It is 5x-50x faster than ZXing.NET, supports more barcode formats (symbologies) and has a higher detection rate on difficult images.
 
-## Install
-
-```sh
-dotnet add package ZXingCpp
-dotnet add package SkiaSharp
-```
-
 ## Read barcodes
 
 SkiaSharp is used here because it works consistently across Windows, Linux, and macOS.
@@ -50,7 +43,7 @@ dotnet run -- <image-file-name> [barcode-format-list]
 ```cs
 using ZXingCpp;
 
-var barcode = new Barcode(args[1], BarcodeFormat.Parse(args[0]));
+using var barcode = new Barcode(args[1], BarcodeFormat.Parse(args[0]));
 File.WriteAllText(args[2], barcode.ToSVG());
 ```
 
@@ -72,7 +65,7 @@ For comparative results with other .NET barcode libraries, see [zxing-bench](htt
 ## Platform support
 
 The NuGet package includes native libraries for x64 and arm64 on Windows, Linux, and macOS.
-Version 0.5.3 includes [zxing-cpp-v3.1.1](https://github.com/zxing-cpp/zxing-cpp/releases#release-v3.1.1)
+Version 0.5.4-rc1 includes [zxing-cpp-v3.2.0-rc1](https://github.com/zxing-cpp/zxing-cpp/releases#release-v3.2.0-rc1)
 
 If you need to override native loading, ensure .NET can find `[lib]ZXing[.dll|.so|.dylib]`
 (for example via `PATH` on Windows or `LD_LIBRARY_PATH` on Linux).
