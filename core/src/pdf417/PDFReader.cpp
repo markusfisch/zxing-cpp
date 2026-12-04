@@ -89,14 +89,15 @@ static BarcodesData DoDecode(const BinaryBitmap& image, bool multiple, bool tryR
 		if (decoderResult.isValid(returnErrors)) {
 			auto customData = std::static_pointer_cast<PDF417CustomData>(decoderResult.customData());
 			auto point = [&](int i) {
-				if (points[i].hasValue() || i < 2 || !customData)
+				if (points[i].hasValue() || i < 2)
 					return rotate(PointI(points[i].value()));
-				else {
-					auto p = rotate(PointI(points[i - 2].value()) + PointI(customData->approxSymbolWidth, 0));
-					p.x = std::clamp(p.x, 0, image.width() - 1);
-					p.y = std::clamp(p.y, 0, image.height() - 1);
-					return p;
-				}
+				if (!customData)
+					return points[i + 2].hasValue() ? rotate(PointI(points[i + 2].value())) : rotate(PointI{});
+
+				auto p = rotate(PointI(points[i - 2].value()) + PointI(customData->approxSymbolWidth, 0));
+				p.x = std::clamp(p.x, 0, image.width() - 1);
+				p.y = std::clamp(p.y, 0, image.height() - 1);
+				return p;
 			};
 			if (customData) // might be nullptr if e.g. in case of a FormatError
 				decoderResult
@@ -284,6 +285,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 	// counter intuitively, using a floating point cursor is about twice as fast an integer one (on an AVX architecture)
 	BitMatrixCursorF cur(image, centered(PointI{left, top}), PointF{1, 0});
 	SymbolInfo info;
+	auto position = Rectangle<PointI>(left, top, width, height);
 
 	// try all 4 orientations
 	for (int a = 0; a < 4; ++a) {
@@ -293,6 +295,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 		cur.step(width - 1);
 		cur.turnRight();
 		std::swap(width, height);
+		position = RotatedCorners(position);
 	}
 
 	if (!info)
@@ -302,7 +305,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 
 	auto res = DecodeCodewords(codeWords, NumECCodeWords(info.ecLevel));
 
-	return MatrixBarcode(std::move(res), {{}, Rectangle<PointI>(left, top, width, height)}, BarcodeFormat::PDF417);
+	return MatrixBarcode(std::move(res), {{}, std::move(position)}, BarcodeFormat::PDF417);
 }
 
 BarcodesData Reader::read(const BinaryBitmap& image, [[maybe_unused]] int maxSymbols) const

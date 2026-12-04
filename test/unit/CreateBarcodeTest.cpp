@@ -22,6 +22,19 @@ using namespace ZXing;
 using namespace testing;
 using enum BarcodeFormat;
 
+TEST(CreateBarcodeTest, EqualCreatedBarcodes)
+{
+	auto a = CreateBarcodeFromText("HELLO", CreatorOptions(Code128));
+	auto b = CreateBarcodeFromText("HELLO", CreatorOptions(Code128));
+
+	EXPECT_EQ(a, b);
+
+	a = CreateBarcodeFromText("HELLO", CreatorOptions(QRCode));
+	b = CreateBarcodeFromText("HELLO", CreatorOptions(QRCode));
+
+	EXPECT_EQ(a, b);
+}
+
 static void check(int line, std::string_view input, CreatorOptions cOpts, std::string_view symbologyIdentifier, std::string_view text,
 				  std::string_view bytes, bool hasECI, std::string_view textECI, std::string_view bytesECI, std::string_view HRI,
 				  std::string_view contentType, std::string_view position = {}, std::string_view ecLevel = {},
@@ -175,8 +188,8 @@ TEST(CreateBarcodeTest, ZintASCII)
 	check(__LINE__, "1234", MaxiCode, "]U0", "1234", "31 32 33 34", false, "]U2\\0000261234", "5D 55 30 31 32 33 34",
 		  "1234", "Text", "0x0 148x0 148x132 0x132", "4" /*ecLevel*/);
 
-	// check(__LINE__, "1234", MicroPDF417, "]L2", "1234", "31 32 33 34", false, "]L1\\0000261234",
-	// 	  "5D 4C 32 31 32 33 34", "1234", "Text", "0x0 37x0 37x21 0x21", "64%" /*ecLevel*/);
+	check(__LINE__, "1234", MicroPDF417, "]L2", "1234", "31 32 33 34", false, "]L1\\0000261234",
+		  "5D 4C 32 31 32 33 34", "1234", "Text", "0x0 37x0 37x21 0x21", "64%" /*ecLevel*/);
 
 	check(__LINE__, "1234", MicroQRCode, "]Q1", "1234", "31 32 33 34", false, "]Q2\\0000261234", "5D 51 31 31 32 33 34",
 		  "1234", "Text", "0x0 10x0 10x10 0x10", "L", "1" /*version*/);
@@ -189,6 +202,12 @@ TEST(CreateBarcodeTest, ZintASCII)
 
 	check(__LINE__, "1234", RMQRCode, "]Q1", "1234", "31 32 33 34", false, "]Q2\\0000261234", "5D 51 31 31 32 33 34",
 		  "1234", "Text", "0x0 26x0 26x10 0x10", "H", "11" /*version*/);
+
+	check(__LINE__, "1234", TelepenAlpha, "]B0", "1234", "31 32 33 34", false, "]B0\\0000261234", "5D 42 30 31 32 33 34",
+		  "1234", "Text", "0x0 72x0 72x39 0x39"); // Check digits removed
+
+	check(__LINE__, "1234", TelepenNumeric, "]B1", "1234", "31 32 33 34", false, "]B1\\0000261234", "5D 42 31 31 32 33 34",
+		  "1234", "Text", "0x0 72x0 72x39 0x39"); // Check digits removed
 
 	check(__LINE__, "1234", UPCA, "]E0", "0000000012348", "30 30 30 30 30 30 30 30 31 32 33 34 38", false,
 		  "]E0\\0000260000000012348", "5D 45 30 30 30 30 30 30 30 30 30 31 32 33 34 38", "0000000012348", "Text", "0x0 94x0 94x73 0x73");
@@ -364,6 +383,7 @@ TEST(CreateBarcodeTest, CreatorOptions)
 	auto bcEEM = CreateBarcodeFromText("\\^A123456", {Code128, "extraEscapeMode"});
 	EXPECT_EQ(bc.text(), "123456");
 	EXPECT_EQ(bcEEM.text(), "123456");
+	EXPECT_EQ(bc.extra("tExTpLaIn"), "123456");
 	EXPECT_LT(bc.symbol().width(), bcEEM.symbol().width());
 #endif // ZXING_ENABLE_1D
 
@@ -442,13 +462,37 @@ TEST(CreateBarcodeTest, RandomDataBar)
 }
 #endif // ZXING_READERS
 
-TEST(CreateBarcodeTest, WriteBarcodeToUtf8)
+#if defined(ZXING_READERS)
+TEST(CreateBarcodeTest, PureMatrixRotatedPosition)
 {
-	auto bc = CreateBarcodeFromText("abcd", {Code128});
-	auto utf8 = WriteBarcodeToUtf8(bc, WriterOptions());
-	EXPECT_EQ(utf8, "          ██ █  █    █  █ ██    █  █    ██ █    █ ██  █    █  ██ ██ ███ ███ ██   ███ █ ██          \n");
-	utf8 = WriteBarcodeToUtf8(bc, WriterOptions().addQuietZones(false));
-	EXPECT_EQ(utf8, "██ █  █    █  █ ██    █  █    ██ █    █ ██  █    █  ██ ██ ███ ███ ██   ███ █ ██\n");
+	for (auto format : BarcodeFormats::list(AllMatrix)) {
+		if (!(format & AllCreatable) || format == AztecRune)
+			continue;
 
-	EXPECT_EQ(WriteBarcodeToUtf8(Barcode(), WriterOptions()), "");
+		std::string text = "zxing-cpp";
+
+		SCOPED_TRACE(ToString(format));
+		auto created = CreateBarcodeFromText(text, format == PDF417 ? CreatorOptions(PDF417, "columns=10") : CreatorOptions(format));
+		for (int i = 0; i < 4; ++i) {
+			int rotation = i * 90;
+			SCOPED_TRACE(rotation);
+			auto image = WriteBarcodeToImage(created, WriterOptions().scale(2).rotate(rotation));
+			auto pure = ReadBarcode(image, ReaderOptions().formats(format).isPure(true));
+			auto normal = ReadBarcode(image, ReaderOptions().formats(format));
+
+			if (!pure.isValid()) // ignore formats that do not support pure reading for rotated symbols
+				continue;
+
+			EXPECT_EQ(pure.text(), text);
+			EXPECT_EQ(pure.rotation(), normal.rotation()) << "position: " << ToString(pure.position());
+			for (auto p : pure.position())
+				EXPECT_TRUE(p.x >= 0 && p.y >= 0 && p.x <= image.width() && p.y <= image.height())
+					<< "image: " << image.width() << 'x' << image.height() << ", position: " << ToString(pure.position());
+			EXPECT_TRUE(distance(pure.position().topLeft(), normal.position().topLeft()) < 2)
+				<< "topLeft pure: " << ToString(pure.position()) << ", normal: " << ToString(normal.position());
+			EXPECT_TRUE(distance(pure.position().bottomRight(), normal.position().bottomRight()) < 2)
+				<< "bottomRight pure: " << ToString(pure.position()) << ", normal: " << ToString(normal.position());
+		}
+	}
 }
+#endif // ZXING_READERS

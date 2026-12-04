@@ -18,4 +18,25 @@ TEST(ImageViewTest, BoundsChecks)
 	// overflow checks
 	EXPECT_THROW(ImageView(&data, 0, 32768, 32768, ImageFormat::Lum, 0, 131072), std::invalid_argument);
 	EXPECT_THROW(ImageView(&data, 0, 1, 32768, ImageFormat::Lum, 131072), std::invalid_argument);
+
+	ImageView iv;
+	EXPECT_EQ(iv.data(), nullptr);
+	EXPECT_EQ(iv.width(), 0);
+	EXPECT_EQ(iv.height(), 0);
+	EXPECT_EQ(iv.data(), iv.rotated(90).data());
+
+	auto cropped = iv.cropped(0, 0, 1, 1);
+	EXPECT_EQ(cropped.data(), nullptr);
+	EXPECT_EQ(cropped.width(), 0);
+	EXPECT_EQ(cropped.height(), 0);
+
+	EXPECT_EQ(iv.subsampled(2).data(), nullptr);
+}
+
+TEST(ImageViewTest, AllocationBoundsChecks)
+{
+	EXPECT_THROW(Image(-1, 1), std::invalid_argument);
+	EXPECT_THROW(Image(1, -1), std::invalid_argument);
+	EXPECT_THROW(Image(32768, 32768, ImageFormat::RGBA), std::invalid_argument);
+	EXPECT_THROW(Image(32768, 32768, ImageFormat::RGB), std::invalid_argument);
 }

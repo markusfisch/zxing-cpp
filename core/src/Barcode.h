@@ -18,6 +18,15 @@
 #include <memory>
 #include <vector>
 
+#ifdef ZXING_USE_ZINT
+extern "C" struct zint_symbol;
+#endif
+
+#ifdef ZXING_C_API
+namespace ZXing { class Barcode; }
+extern "C" const ZXing::Barcode* ZXing_Barcodes_at(const std::vector<ZXing::Barcode>*, int);
+#endif
+
 namespace ZXing {
 
 class BitMatrix;
@@ -70,6 +79,9 @@ class Barcode
 	friend Barcode CreateBarcode(const void*, int, int, const CreatorOptions&);
 	friend Image WriteBarcodeToImage(const Barcode&, const WriterOptions&);
 	friend std::string WriteBarcodeToSVG(const Barcode&, const WriterOptions&);
+#ifdef ZXING_C_API
+	friend const ZXing::Barcode* ::ZXing_Barcodes_at(const std::vector<ZXing::Barcode>*, int);
+#endif
 
 public:
 	Barcode();

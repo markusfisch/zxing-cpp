@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'zxing-cpp'
-  s.version = '3.2.0' # e.g. '1.0.0-rc1'
+  s.version = '3.2.1' # e.g. '1.0.0-rc1'
   s.summary = 'C++ port of ZXing'
   s.homepage = 'https://github.com/zxing-cpp/zxing-cpp'
   s.author = 'axxel'
@@ -11,13 +11,15 @@ Pod::Spec.new do |s|
   }
   s.source = {
     :git => 'https://github.com/zxing-cpp/zxing-cpp.git',
-    :tag => "v#{s.version}"
+    :tag => 'v3.2.1-pod1' # "v#{s.version}"
   }
   s.module_name = 'ZXingCpp'
-  s.platform = :ios, '12.0'
+  s.ios.deployment_target = '12.0'
+  s.osx.deployment_target = '13.0'
   s.library = ['c++']
   s.compiler_flags = [
     '-DZXING_INTERNAL',
+    '-DZXING_C_API',
     '-Wno-comma'
   ]
   s.pod_target_xcconfig = {

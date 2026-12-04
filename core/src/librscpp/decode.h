@@ -84,8 +84,12 @@ static std::vector<int> find_magnitudes(const Poly<Field>& evaluator, const Poly
 			if (i != j)
 				denom = field.mul(denom, field.sub(1, field.mul(locations[j], xiInverse)));
 		res[i] = field.mul(evaluator.evaluate(xiInverse), field.inv(denom));
-		if (field.fcr() != 0)
+		if (field.fcr() == 1) {
 			res[i] = field.mul(res[i], xiInverse);
+		} else if (field.fcr() > 1) {
+			int factor = field.exp((field.log(xiInverse)) * field.fcr()) % (field.size() - 1);
+			res[i] = field.mul(res[i], factor);
+		}
 	}
 	return res;
 }
@@ -163,6 +167,10 @@ template <typename Field, std::integral T>
 	int cwLen = std::ssize(codeword);
 	int numErasures = std::ssize(erasures);
 
+	if (cwLen >= field.size())
+		throw std::invalid_argument("Codeword length exceeds field maximum");
+	if (numECC < 0 || numECC > cwLen)
+		throw std::invalid_argument("Invalid number of error correction symbols");
 	if (numErasures > numECC)
 		throw std::invalid_argument("Too many erasures to correct");
 	if (std::ranges::any_of(erasures, [cwLen](int e) { return e < 0 || e >= cwLen; }))
