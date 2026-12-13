@@ -268,10 +268,14 @@ static jobject CreateResult(JNIEnv* env, const Barcode& result)
 		result.error() ? CreateError(env, result.error()) : nullptr);
 }
 
-static jobject Read(JNIEnv* env, ImageView image, ReaderOptions options)
+// Expects a function that returns the barcodes. Everything that function
+// acquires is released before a Java exception is thrown, because most JNI
+// functions must not be called while an exception is pending.
+template<typename F>
+static jobject Read(JNIEnv* env, F readBarcodes)
 {
 	try {
-		auto results = ReadBarcodes(image, options);
+		auto results = readBarcodes();
 		if (!results.empty()) {
 			// Only allocate when something is found.
 			auto cls = env->FindClass("java/util/ArrayList");
@@ -370,15 +374,17 @@ Java_de_markusfisch_android_zxingcpp_ZxingCpp_readYBuffer(
 	const uint8_t* pixels = static_cast<uint8_t*>(
 		env->GetDirectBufferAddress(yBuffer));
 
-	auto image = ImageView{
-		pixels + top * rowStride + left,
-		width,
-		height,
-		ImageFormat::Lum,
-		rowStride
-	}.rotated(rotation);
+	return Read(env, [&] {
+		auto image = ImageView{
+			pixels + top * rowStride + left,
+			width,
+			height,
+			ImageFormat::Lum,
+			rowStride
+		}.rotated(rotation);
 
-	return Read(env, image, CreateReaderOptions(env, hints));
+		return ReadBarcodes(image, CreateReaderOptions(env, hints));
+	});
 }
 
 extern "C" JNIEXPORT jobject JNICALL
@@ -389,15 +395,18 @@ Java_de_markusfisch_android_zxingcpp_ZxingCpp_readByteArray(
 {
 	auto *pixels = env->GetByteArrayElements(yuvData, nullptr);
 
-	auto image = ImageView{
-		reinterpret_cast<uint8_t*>(pixels) + top * rowStride + left,
-		width,
-		height,
-		ImageFormat::Lum,
-		rowStride
-	}.rotated(rotation);
+	auto result = Read(env, [&] {
+		auto image = ImageView{
+			reinterpret_cast<uint8_t*>(pixels) + top * rowStride + left,
+			width,
+			height,
+			ImageFormat::Lum,
+			rowStride
+		}.rotated(rotation);
 
-	auto result = Read(env, image, CreateReaderOptions(env, hints));
+		return ReadBarcodes(image, CreateReaderOptions(env, hints));
+	});
+	// This is safe to call with a pending exception.
 	env->ReleaseByteArrayElements(yuvData, pixels, 0);
 
 	return result;
@@ -442,21 +451,23 @@ Java_de_markusfisch_android_zxingcpp_ZxingCpp_readBitmap(
 	default: return ThrowJavaException(env, "Unsupported format");
 	}
 
-	auto pixels = LockedPixels(env, bitmap);
+	return Read(env, [&] {
+		auto pixels = LockedPixels(env, bitmap);
 
-	if (!pixels) {
-		return ThrowJavaException(env, "Failed to lock/Read AndroidBitmap data");
-	}
+		if (!pixels) {
+			throw std::runtime_error("Failed to lock/Read AndroidBitmap data");
+		}
 
-	auto image = ImageView{
-		pixels,
-		(int)bmInfo.width,
-		(int)bmInfo.height,
-		fmt,
-		(int)bmInfo.stride
-	}.cropped(left, top, width, height).rotated(rotation);
+		auto image = ImageView{
+			pixels,
+			(int)bmInfo.width,
+			(int)bmInfo.height,
+			fmt,
+			(int)bmInfo.stride
+		}.cropped(left, top, width, height).rotated(rotation);
 
-	return Read(env, image, CreateReaderOptions(env, hints));
+		return ReadBarcodes(image, CreateReaderOptions(env, hints));
+	});
 }
 
 static std::string ResolveErrorLevel(
