@@ -30,7 +30,7 @@ public:
 
 	void normalize(int start = 0)
 	{
-		auto firstNonZero = std::find_if(begin() + std::min<int>(start, size()), end(), [](T c) { return c != 0; });
+		auto firstNonZero = std::find_if(begin() + std::min(start, size()), end(), [](T c) { return c != 0; });
 		trimLeft(firstNonZero - begin());
 	}
 
@@ -42,7 +42,6 @@ public:
 	using Base::begin;
 	using Base::end;
 	using Base::reserve;
-	using Base::size;
 
 	const Field& field;
 
@@ -76,7 +75,8 @@ public:
 	Poly copy() const { return Poly(field, *this, capacity()); }
 	T coef(int degree) const { return at(size() - 1 - degree); }
 	T& coef(int degree) { return at(size() - 1 - degree); }
-	int deg() const { return static_cast<int>(size()) - 1; }
+	int size() const { return static_cast<int>(Base::size()); }
+	int deg() const { return size() - 1; }
 	bool isZero() const { return size() == 0 || front() == 0; }
 
 	/// @brief set to the monomial representing coefficient * x ^ degree
@@ -159,13 +159,13 @@ public:
 		// and keep quotient/remainder storage separate to avoid cross-contaminating capacity roles.
 		quotient.resize(deg() < divisor.deg() ? 0 : size() - divisor.deg());
 		auto normalizer = field.inv(divisor.at(0));
-		for (size_t i = 0; i < quotient.size(); ++i) {
+		for (int i = 0; i < quotient.size(); ++i) {
 			auto& ci = at(i);
 			if (ci != 0) {
 				ci = field.mul(ci, normalizer);
 
 				// we always skip the first coefficient of the divisor, because it's only used to normalize the dividend coefficient
-				for (size_t j = 1; j < divisor.size(); ++j)
+				for (int j = 1; j < divisor.size(); ++j)
 					at(i + j) = field.sub(at(i + j), field.mul(divisor.at(j), ci)); // equivalent to: result[i + j] -= divisor[j] * ci
 			}
 			quotient.at(i) = ci;

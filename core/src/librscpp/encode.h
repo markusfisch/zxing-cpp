@@ -64,7 +64,7 @@ void encode(const Field& field, std::span<const T> data, std::span<T> parity)
 
 	// See https://en.wikipedia.org/wiki/Reed–Solomon_error_correction#Systematic_encoding_procedure
 
-	auto generator = build_generator(field, parity.size());
+	auto generator = build_generator(field, static_cast<int>(parity.size()));
 
 	Poly<Field> C(field, data_, data_.size() + parity.size());
 	Poly<Field> _(field, data_.size() + 1);

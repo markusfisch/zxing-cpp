@@ -244,36 +244,38 @@ class LoopInterator : public BitMatrixCursorI
 {
 	BitMatrixCursorI start;
 	const PointI center;
-	const int maxN, maxR;
+	const int maxN, maxDist;
 	const Direction edgeDir;
 	uint32_t neighbourMask_ = 0;
 	int numPoints_ = 0;
-	double radius_ = 0;
+	double dist_ = 0;
 
 public:
-	LoopInterator(BitMatrixCursorI&& cur, int edgeIndex, bool inner, int maxN, int maxR)
+	LoopInterator(BitMatrixCursorI&& cur, int edgeIndex, bool inner, int maxN, int maxDist)
 		: BitMatrixCursorI(std::move(cur)),
 		  start(*this),
 		  center(cur.p),
 		  maxN(maxN),
-		  maxR(maxR),
+		  maxDist(maxDist),
 		  edgeDir(inner ? Direction::LEFT : Direction::RIGHT)
 	{
 		numPoints_ = maxN; // mark as invalid/done until we successfully step to the edge
-		if (!stepToEdge(edgeIndex, maxR, inner))
+		if (!stepToEdge(edgeIndex, maxDist, inner))
+		// if (!(inner && edgeIndex == 1 && edgeAtFront()) && !stepToEdge(edgeIndex, maxDist, inner))
 			return;
 		turnRight(); // move clock wise and keep edge on the right/left depending on backup
 		// turn such that the last step of a closed loop ends in the starting direction
 		if (edgeAtBack() && (turn(edgeDir), edgeAtBack()) && (turn(edgeDir), edgeAtBack()))
 			return;
 		numPoints_ = 1; // mark as valid since we have at least one point
-		radius_ = distance(p, center);
+		dist_ = distance(p, center);
 		start = *this;
-		updateNeighbourMask();
+		if (dist_)
+			updateNeighbourMask();
 	}
 
 	int numPoints() const { return numPoints_; }
-	double radius() const { return radius_; }
+	double dist2Center() const { return dist_; }
 	bool enteredLoop() const { return numPoints_ < maxN; }
 	bool seenClosedLoop() const { return *this == start; }
 
@@ -325,15 +327,16 @@ public:
 
 	bool done()
 	{
-		if (numPoints_ == maxN || !stepAlongEdge(edgeDir) || *this == start || p == center)
+		if (numPoints_ == maxN || !stepAlongEdge(edgeDir) || *this == start)
 			return true;
 
-		radius_ = distance(p, center);
-		if (radius_ > maxR)
+		dist_ = distance(p, center);
+		if (dist_ > maxDist)
 			return true;
 
 		++numPoints_;
-		updateNeighbourMask();
+		if (dist_)
+			updateNeighbourMask();
 		return false;
 	}
 };

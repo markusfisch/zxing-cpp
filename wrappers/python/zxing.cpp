@@ -263,7 +263,7 @@ Barcode create_barcode(nb::object content, BarcodeFormat format, const nb::kwarg
 	else if (nb::isinstance<nb::bytes>(content)) {
 		// TODO: fix CreateBarcodeFromBytes overload
 		auto content_bytes = nb::cast<nb::bytes>(content);
-		return CreateBarcodeFromBytes(content_bytes.data(), content_bytes.size(), cOpts);
+		return CreateBarcodeFromBytes(content_bytes.data(), Size(content_bytes), cOpts);
 	} else
 		nb::raise_type_error("Invalid input: only 'str' and 'bytes' supported.");
 }
@@ -657,7 +657,7 @@ NB_MODULE(zxingcpp, m)
 				if (buffer.dtype() != nb::dtype<uint8_t>())
 					nb::raise_type_error("Incompatible buffer format '%s': expected a uint8_t array.", ToString(buffer.dtype()).c_str());
 
-				new (self) ImageView(static_cast<const uint8_t*>(buffer.data()), buffer.size(), width, height, format, rowStride, pixStride);
+				new (self) ImageView(static_cast<const uint8_t*>(buffer.data()), Size(buffer), width, height, format, rowStride, pixStride);
 			},
 			nb::arg("buffer"),
 			nb::arg("width"),

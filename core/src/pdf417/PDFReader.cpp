@@ -66,9 +66,9 @@ static int GetMaxCodewordWidth(const std::array<Nullable<ResultPoint>, 8>& p)
 					std::max(GetMaxWidth(p[1], p[5]), GetMaxWidth(p[7], p[3]) * CodewordDecoder::MODULES_IN_CODEWORD / MODULES_IN_STOP_PATTERN));
 }
 
-static BarcodesData DoDecode(const BinaryBitmap& image, bool multiple, bool tryRotate, bool returnErrors)
+static BarcodesData DoDecode(const BinaryBitmap& image, int maxSymbols, bool tryRotate, bool returnErrors)
 {
-	Detector::Result detectorResult = Detector::Detect(image, multiple, tryRotate);
+	Detector::Result detectorResult = Detector::Detect(image, maxSymbols != 1, tryRotate);
 	if (detectorResult.points.empty())
 		return {};
 
@@ -111,7 +111,7 @@ static BarcodesData DoDecode(const BinaryBitmap& image, bool multiple, bool tryR
 				;
 			res.emplace_back(MatrixBarcode(std::move(decoderResult), DetectorResult{{}, {point(0), point(2), point(3), point(1)}},
 										   BarcodeFormat::PDF417));
-			if (!multiple)
+			if (maxSymbols > 0 && Size(res) >= maxSymbols)
 				return res;
 		}
 	}
@@ -245,7 +245,7 @@ std::vector<int> ReadCodeWords(BitMatrixCursor<POINT> topCur, SymbolInfo info)
 
 	int maxColWidth = info.colWidth * 3 / 2;
 	std::vector<int> codeWords(info.nRows * info.nCols, -1);
-	for (int row = info.firstRow; row < std::min(info.nRows, info.lastRow + 1); ++row) {
+	for (int row = std::max(0, info.firstRow); row < std::min(info.nRows, info.lastRow + 1); ++row) {
 		int cluster = (row % 3) * 3;
 		auto cur = topCur.movedBy(int((row - info.firstRow + 0.5f) * info.rowHeight) * rowSkip);
 		// skip start pattern
@@ -308,7 +308,7 @@ static BarcodeData DecodePure(const BinaryBitmap& image_)
 	return MatrixBarcode(std::move(res), {{}, std::move(position)}, BarcodeFormat::PDF417);
 }
 
-BarcodesData Reader::read(const BinaryBitmap& image, [[maybe_unused]] int maxSymbols) const
+BarcodesData Reader::read(const BinaryBitmap& image, int maxSymbols) const
 {
 	if (_opts.isPure()) {
 		auto res = DecodePure(image);
@@ -318,8 +318,7 @@ BarcodesData Reader::read(const BinaryBitmap& image, [[maybe_unused]] int maxSym
 		// currently the best option to deal with 'aliased' input like e.g. 03-aliased.png
 	}
 
-	// TODO: respect maxSymbols
-	return DoDecode(image, true, _opts.tryRotate(), _opts.returnErrors());
+	return DoDecode(image, maxSymbols, _opts.tryRotate(), _opts.returnErrors());
 }
 
 } // Pdf417

@@ -118,7 +118,7 @@ TEST(ReedSolomonTest, Erasures)
 	auto codeword = std::vector{ 142, 164, 186, 114, 25, 5, 88, 102 };
 	int paritySize = 5, dataSize = Size(codeword) - paritySize;
 	std::vector<int> erasures;
-	for (size_t i = 0; i < paritySize; i++) {
+	for (int i = 0; i < paritySize; i++) {
 		auto received = codeword;
 		std::fill_n(received.begin(), i + 1, 0);
 		erasures.push_back(i);
@@ -142,7 +142,7 @@ TEST(ReedSolomonTest, Erasures)
 		auto received = codeword;
 		std::vector<int> erasures;
 		while(erasures.size() < paritySize) {
-			auto location = random.next(size_t(0), received.size() - 1);
+			auto location = random.next(0, Size(received) - 1);
 			if (Contains(erasures, location))
 				continue;
 			erasures.push_back(location);
@@ -168,7 +168,7 @@ TEST(ReedSolomonTest, Errata)
 	received[2] = 0;
 	ASSERT_TRUE(rs::decode(field, received, paritySize, erasures));
 #else
-	for (size_t i = 0; i < paritySize; i++) {
+	for (int i = 0; i < paritySize; i++) {
 		auto received = codeword;
 		std::fill_n(received.begin(), i + 1 + (i < paritySize / 2) + (i < paritySize / 3), 0);
 		erasures.push_back(i);

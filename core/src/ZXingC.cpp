@@ -4,6 +4,10 @@
 */
 // SPDX-License-Identifier: Apache-2.0
 
+#ifndef ZXING_C_API
+#define ZXING_C_API // see Barcode.h and CMakeLists.txt
+#endif
+
 #include "ZXingC.h"
 
 #include "ZXingCpp.h"

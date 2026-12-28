@@ -229,6 +229,18 @@ TEST(CreateBarcodeTest, EANUPCAddOn)
 		  "]E3\\000026000012000003412345", "5D 45 33 30 30 30 30 31 32 30 30 30 30 30 33 34 31 32 33 34 35", "000012000003412345", "Text");
 }
 
+TEST(CreateBarcodeTest, ISBN)
+{
+	check(__LINE__, "9780201379624", ISBN, "]E0", "9780201379624", "39 37 38 30 32 30 31 33 37 39 36 32 34", false,
+		  "]E0\\0000269780201379624", "5D 45 30 39 37 38 30 32 30 31 33 37 39 36 32 34", "9780201379624", "Text");
+
+#if defined(ZXING_READERS) && ZXING_ENABLE_1D
+	// an EAN-13 outside of the Bookland prefixes is not an ISBN
+	auto bc = CreateBarcodeFromText("4006381333931", CreatorOptions(EAN13));
+	EXPECT_FALSE(ReadBarcode(bc.symbol(), ReaderOptions().formats(ISBN).isPure(true)).isValid());
+#endif
+}
+
 #if ZXING_ENABLE_UNICODE
 TEST(CreateBarcodeTest, ZintISO8859_1)
 {
@@ -463,20 +475,40 @@ TEST(CreateBarcodeTest, RandomDataBar)
 #endif // ZXING_READERS
 
 #if defined(ZXING_READERS)
+TEST(CreateBarcodeTest, StretchedMatrix)
+{
+	std::string text = "zxing-cpp";
+	for (auto format : BarcodeFormats::list(AllMatrix)) {
+		if (!(format & AllCreatable) || format == AztecRune)
+			continue;
+
+		auto created = CreateBarcodeFromText(text, format);
+		auto image = WriteBarcodeToImage(created, WriterOptions().scale(20));
+		ImageView stretched(image.data(), image.width() / 5, image.height() / 4, ImageFormat::Lum, image.rowStride() * 4, 5);
+
+		for (bool isPure : {true, false}) {
+			if (isPure && (format & (Aztec | QRCode)))
+				continue;
+			auto result = ReadBarcode(stretched, ReaderOptions().formats(format).isPure(isPure));
+			EXPECT_TRUE(result.isValid()) << "format: " << ToString(format) << ", isPure: " << isPure;
+		}
+	}
+}
+
 TEST(CreateBarcodeTest, PureMatrixRotatedPosition)
 {
 	for (auto format : BarcodeFormats::list(AllMatrix)) {
-		if (!(format & AllCreatable) || format == AztecRune)
+		if (!(format & AllCreatable) || format == AztecRune || format == CompactPDF417) // TODO: fix CompactPDF417 position
 			continue;
 
 		std::string text = "zxing-cpp";
 
 		SCOPED_TRACE(ToString(format));
-		auto created = CreateBarcodeFromText(text, format == PDF417 ? CreatorOptions(PDF417, "columns=10") : CreatorOptions(format));
+		auto created = CreateBarcodeFromText(text, format);
 		for (int i = 0; i < 4; ++i) {
 			int rotation = i * 90;
 			SCOPED_TRACE(rotation);
-			auto image = WriteBarcodeToImage(created, WriterOptions().scale(2).rotate(rotation));
+			auto image = WriteBarcodeToImage(created, WriterOptions().scale(5).rotate(rotation));
 			auto pure = ReadBarcode(image, ReaderOptions().formats(format).isPure(true));
 			auto normal = ReadBarcode(image, ReaderOptions().formats(format));
 

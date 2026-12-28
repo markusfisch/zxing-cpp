@@ -30,10 +30,44 @@ static constexpr auto PATTERN =
 
 namespace ZXing {
 
-// Trim whitespace and quotes/braces from both ends
-inline std::string_view Trim(std::string_view sv)
+inline std::string_view TrimValue(std::string_view sv)
 {
-	return TrimWS(sv, " \t\n\r\"'{}");
+	sv = TrimWS(sv);
+	if (sv.size() >= 2 && ((sv.front() == '"' && sv.back() == '"') || (sv.front() == '\'' && sv.back() == '\'')))
+		sv = sv.substr(1, sv.size() - 2);
+	return sv;
+}
+
+inline std::string_view TrimContainer(std::string_view sv)
+{
+	sv = TrimWS(sv);
+	if (sv.size() >= 2 && ((sv.front() == '{' && sv.back() == '}') || (sv.front() == '[' && sv.back() == ']')))
+		sv = TrimWS(sv.substr(1, sv.size() - 2));
+	return sv;
+}
+
+inline size_t FindSeparator(std::string_view sv, std::string_view separators)
+{
+	char quote = 0;
+	int depth = 0;
+	for (size_t i = 0; i < sv.size(); ++i) {
+		char c = sv[i];
+		if (quote) {
+			if (c == '\\' && i + 1 < sv.size())
+				++i;
+			else if (c == quote)
+				quote = 0;
+		} else if (c == '"' || c == '\'') {
+			quote = c;
+		} else if (c == '{' || c == '[') {
+			++depth;
+		} else if (c == '}' || c == ']') {
+			--depth;
+		} else if (depth == 0 && Contains(separators, c)) {
+			return i;
+		}
+	}
+	return std::string_view::npos;
 }
 
 inline bool IsEqualIgnoreCaseAndUnderscore(std::string_view a, std::string_view b)
@@ -50,22 +84,23 @@ std::string_view JsonFind(std::string_view json, std::string_view key)
 
 	return {};
 #else
-	json = Trim(json);
+	json = TrimContainer(json);
 
-	// TODO: use something like ForEachToken here?
 	while (!json.empty()) {
-		auto posComma = json.find(',');
-		auto pair = Trim(json.substr(0, posComma));
+		auto posComma = FindSeparator(json, ",");
+		auto pair = TrimWS(json.substr(0, posComma));
+		if (pair.empty())
+			break;
 
-		if (IsEqualIgnoreCaseAndUnderscore(pair, key))
-			return {pair.data(), 0}; // return non-null data to signal that we found the key
+		auto posSep = FindSeparator(pair, ":=");
+		if (posSep == std::string_view::npos) {
+			if (IsEqualIgnoreCaseAndUnderscore(TrimValue(pair), key))
+				return {pair.data(), 0}; // return non-null data to signal that we found the key
+		} else if (IsEqualIgnoreCaseAndUnderscore(TrimValue(pair.substr(0, posSep)), key)) {
+			return TrimValue(pair.substr(posSep + 1));
+		}
 
-		auto posSep = pair.find_first_of(":=");
-
-		if (posSep != std::string_view::npos && IsEqualIgnoreCaseAndUnderscore(Trim(pair.substr(0, posSep)), key))
-			return Trim(pair.substr(posSep + 1));
-
-		json = (posComma == std::string_view::npos) ? std::string_view{} : json.substr(posComma + 1);
+		json = (posComma == std::string_view::npos) ? std::string_view{} : TrimWS(json.substr(posComma + 1));
 	}
 
 	return {};

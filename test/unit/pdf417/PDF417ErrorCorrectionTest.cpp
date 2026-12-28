@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "PseudoRandom.h"
+#include "ReedSolomon.h"
 #include "ZXAlgorithms.h"
 #include "librscpp/decode.h"
 
@@ -52,7 +53,7 @@ static std::vector<int> Corrupt(std::vector<int>& codeword, int howMany, PseudoR
 		}
 	}
 	std::vector<int> erasures;
-	for (size_t i = 0; i < codeword.size(); i++)
+	for (int i = 0; i < Size(codeword); i++)
 		if (corrupted[i])
 			erasures.push_back(i);
 
@@ -128,13 +129,25 @@ TEST(PDF417ErrorCorrectionTest, Errata)
 	std::vector<int> codeword(PDF417_TEST_WITH_EC);
 	int numECC = Size(PDF417_TEST_WITH_EC) - Size(PDF417_TEST);
 	std::vector<int> erasures;
-	for (size_t i = 0; i < numECC; i++) {
+	for (int i = 0; i < numECC; i++) {
 		auto received = codeword;
 		std::fill_n(received.begin(), i + 1 + (i < numECC / 2) + (i < numECC / 3), 1);
 		erasures.push_back(i);
 		CheckDecode(received, erasures, i);
 	}
 }
+
+TEST(PDF417ErrorCorrectionTest, ReserveECCForErasures)
+{
+	PseudoRandom random(0x12345678);
+	for (int i = 0; i < 100; ++i) {
+		std::vector<int> codeword(PDF417_TEST_WITH_EC);
+		auto erasures = Corrupt(codeword, NUM_ECC, random, 929);
+		erasures.resize(NUM_ECC - 2);
+		EXPECT_FALSE(ReedSolomonDecode(RSField::PDF417, codeword, NUM_ECC, erasures));
+	}
+}
+
 TEST(PDF417ErrorCorrectionTest, TooManyErrors)
 {
 	std::vector<int> codeword(PDF417_TEST_WITH_EC);

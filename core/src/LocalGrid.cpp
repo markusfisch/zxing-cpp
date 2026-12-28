@@ -445,6 +445,7 @@ std::optional<PointF> LocalGrid::findCorner(int radius, PointI outward)
 		if (quietZone == 0 && symbolX > 0 && symbolY > 0) {
 			origin = getPos(p);
 			log(origin, LOG_I, 2);
+			log_l("found (%d %d) corner at (%.0f %.0f) (offset: %d %d)", outward.x, outward.y, origin.x * 5, origin.y * 5, p.x, p.y);
 			return origin;
 		}
 	}

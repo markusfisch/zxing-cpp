@@ -407,12 +407,12 @@ Barcode CreateBarcode(const void* data, int size, int mode, const CreatorOptions
 
 Barcode CreateBarcodeFromText(std::string_view contents, const CreatorOptions& options)
 {
-	return CreateBarcode(contents.data(), contents.size(), UNICODE_MODE, options);
+	return CreateBarcode(contents.data(), Size(contents), UNICODE_MODE, options);
 }
 
 Barcode CreateBarcodeFromText(std::u8string_view contents, const CreatorOptions& options)
 {
-	return CreateBarcode(contents.data(), contents.size(), UNICODE_MODE, options);
+	return CreateBarcode(contents.data(), Size(contents), UNICODE_MODE, options);
 }
 
 Barcode CreateBarcodeFromBytes(const void* data, int size, const CreatorOptions& options)

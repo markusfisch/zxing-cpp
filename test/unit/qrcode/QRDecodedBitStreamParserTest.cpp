@@ -57,8 +57,28 @@ TEST(QRDecodedBitStreamParserTest, ECI)
 	ba.appendBits(0xA1, 8);
 	ba.appendBits(0xA2, 8);
 	ba.appendBits(0xA3, 8);
-	auto result = DecodeBitStream(ba.toBytes(), *Version::Model2(1), ErrorCorrectionLevel::Medium).text();
-	EXPECT_EQ(L"\xED\xF3\xFA", result);
+	auto result = DecodeBitStream(ba.toBytes(), *Version::Model2(1), ErrorCorrectionLevel::Medium);
+	EXPECT_EQ(L"\xED\xF3\xFA", result.text());
+	EXPECT_EQ("]Q2\\000026íóú", result.content().text(TextMode::ECI));
+}
+
+TEST(QRDecodedBitStreamParserTest, GS1WithECI)
+{
+	BitArray ba;
+	ba.appendBits(0x05, 4); // FNC1 in first position
+	ba.appendBits(0x07, 4); // ECI mode
+	ba.appendBits(0x02, 8); // ECI 2 = CP437 encoding
+	ba.appendBits(0x04, 4); // Byte mode
+	ba.appendBits(0x03, 8); // 3 bytes
+	ba.appendBits('A', 8);
+	ba.appendBits('B', 8);
+	ba.appendBits('C', 8);
+	auto result = DecodeBitStream(ba.toBytes(), *Version::Model2(1), ErrorCorrectionLevel::Medium);
+	EXPECT_TRUE(result.isValid());
+	EXPECT_EQ(result.text(), L"ABC");
+	EXPECT_TRUE(result.content().symbology.aiFlag == AIFlag::GS1);
+	EXPECT_TRUE(result.content().hasECI);
+	EXPECT_EQ("]Q4\\000026ABC", result.content().text(TextMode::ECI));
 }
 
 TEST(QRDecodedBitStreamParserTest, Hanzi)

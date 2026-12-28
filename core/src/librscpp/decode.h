@@ -75,12 +75,12 @@ static std::vector<int> find_magnitudes(const Poly<Field>& evaluator, const Poly
 {
 	// This is directly applying Forney's Formula
 	auto& field = evaluator.field;
-	int numErrors = std::ssize(locations);
+	size_t numErrors = locations.size();
 	std::vector<int> res(numErrors);
-	for (int i = 0; i < numErrors; ++i) {
+	for (size_t i = 0; i < numErrors; ++i) {
 		int xiInverse = field.inv(locations[i]);
 		int denom = 1;
-		for (int j = 0; j < numErrors; ++j)
+		for (size_t j = 0; j < numErrors; ++j)
 			if (i != j)
 				denom = field.mul(denom, field.sub(1, field.mul(locations[j], xiInverse)));
 		res[i] = field.mul(evaluator.evaluate(xiInverse), field.inv(denom));

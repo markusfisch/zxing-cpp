@@ -193,7 +193,14 @@ BarcodeData Code39Reader::decodePattern(int rowNumber, PatternView& next, std::u
 
 		constexpr const char shiftChars[] = "$%/+";
 		if (_opts.hasFormat(Code39Ext) && std::ranges::find_first_of(txt, shiftChars) != txt.end()) {
-			auto fullASCII = DecodeCode39AndCode93FullASCII(txt, shiftChars);
+			std::string fullASCII;
+			// A letter after a shift character can look like a valid checksum.
+			if (hasValidChecksum && Contains(shiftChars, txt.back()) && !_opts.validateOptionalChecksum()) {
+				fullASCII = DecodeCode39AndCode93FullASCII(txt + lastChar, shiftChars);
+				hasValidChecksum = fullASCII.empty();
+			}
+			if (fullASCII.empty())
+				fullASCII = DecodeCode39AndCode93FullASCII(txt, shiftChars);
 			if (!fullASCII.empty()) {
 				txt = std::move(fullASCII);
 				format = Code39Ext;

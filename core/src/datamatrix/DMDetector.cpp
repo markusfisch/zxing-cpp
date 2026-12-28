@@ -987,8 +987,8 @@ static DetectorResults Scan(EdgeTracer& startTracer, std::array<DMRegressionLine
 		int dimT, dimR;
 		double fracT, fracR;
 		auto splitDouble = [](double d, int* i, double* f) {
-			*i = std::isnormal(d) ? narrow_cast<int>(std::lround(d)) : 0;
-			*f = std::isnormal(d) ? std::abs(d - *i) : INFINITY;
+			*i = 0 < d && d < INT_MAX / 2 ? narrow_cast<int>(std::lround(d)) : 0;
+			*f = 0 < d && d < INT_MAX / 2 ? std::abs(d - *i) : INFINITY;
 		};
 		splitDouble(lineT.modules(tl, tr), &dimT, &fracT);
 		splitDouble(lineR.modules(br, tr), &dimR, &fracR);
@@ -1039,6 +1039,7 @@ static DetectorResults Scan(EdgeTracer& startTracer, std::array<DMRegressionLine
 
 		auto mod2Pix = PerspectiveTransform(Rectangle(dimT, dimR, 0), sourcePoints);
 		auto pix2Mod = PerspectiveTransform(sourcePoints, Rectangle(dimT, dimR, 0));
+		CHECK(mod2Pix.isValid() && pix2Mod.isValid());
 
 #if 1
 		std::vector<int> apX(version->dataBlocksX() + 1), apY(version->dataBlocksY() + 1);
@@ -1181,16 +1182,18 @@ static DetectorResult DetectPure(const BitMatrix& image)
 
 	auto modSizeX = float(width) / dimT;
 	auto modSizeY = float(height) / dimR;
-	auto modSize = (modSizeX + modSizeY) / 2;
 
 	if (dimT % 2 != 0 || dimR % 2 != 0 || dimT < 10 || dimT > 144 || dimR < 8 || dimR > 144
-		|| std::abs(modSizeX - modSizeY) > 1
-		|| !image.isIn(PointF{left + modSizeX / 2 + (dimT - 1) * modSize, top + modSizeY / 2 + (dimR - 1) * modSize}))
+		|| std::abs(modSizeX - modSizeY) > 1)
 		return {};
 
-	// Now just read off the bits (this is a crop + subsample)
-	return {Deflate(image, dimT, dimR, top + modSizeY / 2, left + modSizeX / 2, modSize),
-			Rectangle<PointI>(left, top, width, height)};
+	// Now just read off the bits (this is a crop + subsample) (TODO: generalize Deflate for non-square modules)
+	BitMatrix bits(dimT, dimR);
+	for (int y = 0; y < dimR; ++y)
+		for (int x = 0; x < dimT; ++x)
+			bits.set(x, y, image.get(PointF{left + (x + 0.5f) * modSizeX, top + (y + 0.5f) * modSizeY}));
+
+	return {std::move(bits), Rectangle<PointI>(left, top, width, height)};
 }
 
 DetectorResults Detect(const BitMatrix& image, bool tryHarder, bool tryRotate, bool isPure)

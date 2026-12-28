@@ -82,6 +82,8 @@ TEST(JSONTest, GetString)
 	EXPECT_EQ(JsonGet<std::string>("key:abc", "key").value(), "abc");
 	EXPECT_EQ(JsonGet<std::string>("{\"key\":\"abc\\n\"}", "key").value(), "abc\n"); // JSON
 	EXPECT_EQ(JsonGet<std::string>("{'key': 'abc'}", "key").value(), "abc");         // Python
+	EXPECT_EQ(JsonGet<std::string>(R"({"Sender":"DOE, JOHN","Addressee":"DOE, JANE"})", "Sender").value(), "DOE, JOHN");
+	EXPECT_EQ(JsonGet<std::string>(R"({"Sender":"  DOE, JOHN  "})", "Sender").value(), "  DOE, JOHN  ");
 }
 
 TEST(JSONTest, Escaping)

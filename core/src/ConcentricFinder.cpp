@@ -23,20 +23,25 @@ static std::optional<ConcentricPattern> AverageEdgePixels(BitMatrixCursorI cur, 
 		sum += centered(cur.p) + centered(cur.p + cur.back());
 		log(cur.p + cur.back(), LOG_G);
 	}
-	return ConcentricPattern{sum / (2 * numOfEdges), totalSteps};
+	return ConcentricPattern{sum / (2 * numOfEdges), totalSteps * length(cur.d)};
 }
 
 static std::optional<ConcentricPattern> CenterOfDoubleCross(const BitMatrix& image, PointI center, int width, int numOfEdges)
 {
 	PointF sumP = {};
 	PointF::value_t sumS = 0;
+	double m = std::numeric_limits<double>::max(), M = 0;
 	for (auto d : {PointI{0, 1}, {1, 0}, {1, 1}, {1, -1}}) {
 		auto avr1 = AverageEdgePixels({image, center,  d}, width * 3 / 5, numOfEdges);
 		auto avr2 = AverageEdgePixels({image, center, -d}, width * 3 / 5, numOfEdges);
 		if (!avr1 || !avr2)
 			return {};
-		auto [m, M] = std::minmax(avr1->size, avr2->size);
-		if (M > 1.2 * m + 1) // only accept if the two legs are very similar in size
+		auto [md, Md] = std::minmax(avr1->size, avr2->size);
+		if (Md > 1.2 * md + 1) // only accept if the two legs are very similar in size
+			return {};
+		UpdateMin(m, md);
+		UpdateMax(M, Md);
+		if (M > 1.5 * m + 1) // only accept if all legs are consistent with a square
 			return {};
 		sumP += *avr1 + *avr2;
 		sumS += avr1->size + avr2->size;
@@ -80,6 +85,7 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 	if (!cur.enteredLoop())
 		return {};
 
+	log_l("    Loop started: p=(%4d,%4d), dir=(%d,%d), edgeIndex=%d", cur.p.x * 5 + 2, cur.p.y * 5 + 2, cur.d.x, cur.d.y, nth);
 	PointF sumP = {};
 	double sumR = 0;
 #ifdef PRINT_DEBUG
@@ -89,14 +95,14 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 		log(cur.p, LOG_R);
 		sumP += centered(cur.p);
 
-		double r = cur.radius() + (nth < 0 ? 0.5 : -0.5); // add/subtract 0.5 to go from pixel center to pixel edge
+		double r = cur.dist2Center() + (nth < 0 ? 0.5 : -0.5); // add/subtract 0.5 to go from pixel center to pixel edge
 		sumR += r;
 #ifdef PRINT_DEBUG
 		sumR2 += r * r;
 		UpdateMinMax(mR, MR, r);
 #endif
 	} while (!cur.done());
-	log_l("  Loop finished: %d, closed=%d, mask=%x", cur.numPoints(), cur.seenClosedLoop(), cur.neighbourMask());
+	log_l("    Loop finished: %d, closed=%d, mask=%x", cur.numPoints(), cur.seenClosedLoop(), cur.neighbourMask());
 	if (!cur.seenClosedLoop() || (requireCircle && !cur.seenFullCircle()))
 		return {};
 
@@ -108,10 +114,10 @@ std::optional<ConcentricPattern> CenterOfRing(const BitMatrix& image, PointI cen
 #ifdef PRINT_DEBUG
 	auto variation = std::sqrt(sumR2 / nP - meanR * meanR) / meanR;
 	log_l(
-		"CenterOfRing: center=(%4d,%4d), width=%3d, nth=%d, reqCircle=%d, n=%3d, meanR=%5.2f, var=%5.2f, C=%5.2f, mR=%4.1f, MR=%4.1f, "
-		"neighbourMask=%x -> res=(%5.1f,%5.1f), delta=%3.1f",
+		"  CenterOfRing: center=(%4d,%4d), width=%3d, nth=%d, reqCircle=%d, n=%3d, meanR=%5.2f, var=%5.2f, C=%5.2f, mR=%4.1f, MR=%4.1f, "
+		"mask=%x -> res=(%5.1f,%5.1f), delta=%3.1f, size=%5.1f",
 		center.x * 5 + 2, center.y * 5 + 2, width, nth, requireCircle, nP, meanR, variation, C, mR, MR, cur.neighbourMask(), meanP.x * 5,
-		meanP.y * 5, centerMove);
+		meanP.y * 5, centerMove, meanRToSquareWidth(meanR));
 #endif
 	// C > 12 means that the edge is very irregular, centerMove > 0.5 means the center moved more than half the estimated width
 	// of the ring. A single diagonal pixel bridging the white ring makes the walk trace both sides of it, which roughly doubles C

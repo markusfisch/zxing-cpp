@@ -67,6 +67,14 @@ TEST(ODCode39ReaderTest, SymbologyIdentifier)
 	}
 }
 
+TEST(ODCode39ReaderTest, Code39ExtendedLowercaseChecksumAmbiguity)
+{
+	PatternRow row({1, 1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 2}); // I+G
+	auto result = parse(row);
+	EXPECT_EQ(result.format(), BarcodeFormat::Code39Ext);
+	EXPECT_EQ(result.text(), "Ig");
+}
+
 TEST(ODCode39ReaderTest, Code32)
 {
 	auto parse32 = [](PatternRow row) {

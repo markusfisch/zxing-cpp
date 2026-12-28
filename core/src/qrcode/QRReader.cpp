@@ -52,8 +52,10 @@ BarcodesData Reader::read(const BinaryBitmap& image, int maxSymbols) const
 	LogMatrixWriter lmw(log, *binImg, 5, "qr-log.pnm");
 #endif
 
-	if (_opts.isPure())
-		return ToVector(readPure(binImg, _opts));
+	if (_opts.isPure()) {
+		auto res = readPure(binImg, _opts);
+		return (res.format == BarcodeFormat::None) ? BarcodesData{} : ToVector(std::move(res));
+	}
 
 	auto allFPs = FindFinderPatterns(*binImg, _opts.tryHarder());
 

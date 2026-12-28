@@ -130,6 +130,8 @@ FinderPatternSets GenerateFinderPatternSets(FinderPatterns& patterns)
 	};
 	const double cosUpper = std::cos(60. / 180 * std::numbers::pi);
 	const double cosLower = std::cos(120. / 180 * std::numbers::pi);
+	const double cosUpperRelaxed = std::cos(30. / 180 * std::numbers::pi);
+	const double cosLowerRelaxed = std::cos(150. / 180 * std::numbers::pi);
 
 #if 1
 	if (Size(patterns) < 3)
@@ -261,7 +263,9 @@ FinderPatternSets GenerateFinderPatternSets(FinderPatterns& patterns)
 
 				// Make sure the angle between AB and BC does not deviate from 90° too much
 				auto cosAB_BC = (distAB2 + distBC2 - distAC2) / (2 * distAB * distBC);
-				if (useFilters && (std::isnan(cosAB_BC) || cosAB_BC > cosUpper || cosAB_BC < cosLower)) {
+				if (std::isnan(cosAB_BC)
+					|| cosAB_BC > (useFilters ? cosUpper : cosUpperRelaxed)
+					|| cosAB_BC < (useFilters ? cosLower : cosLowerRelaxed)) {
 					stats.rejAngle++;
 					continue;
 				}
@@ -422,8 +426,8 @@ static std::optional<PointF> LocateAlignmentPattern(const BitMatrix& image, doub
 		if (!cor || !image.get(*cor))
 			continue;
 
-		if (auto cor1 = CenterOfRing(image, PointI(*cor), moduleSize * 2, 1))
-			if (auto cor2 = CenterOfRing(image, PointI(*cor), moduleSize * 3, 2))
+		if (auto cor1 = CenterOfRing(image, PointI(*cor), std::ceil(moduleSize * 2), 1))
+			if (auto cor2 = CenterOfRing(image, PointI(*cor), std::ceil(moduleSize * 3), 2))
 				if (distance(*cor1, *cor2) < moduleSize / 2 && cor2->size > cor1->size) {
 					auto res = (*cor1 + *cor2) / 2;
 					log(res, LOG_I);
@@ -514,9 +518,9 @@ DetectorResults SampleQR(const BitMatrix& image, const FinderPatternSet& fp)
 	// If the bottom-right alignment pattern was not found, try to find the corner of the symbol
 	if (!brFound) {
 		auto grid = LocalGrid(image, mod2Pix, {dimension, dimension}).at({dimension - 1, dimension - 1}, {-4, -4});
-		if (auto corner = grid.findCorner(6, {1, 1})){
-			br = grid.getPos(PointI{-4, -4});
-			brOffset = PointF(1, 1);
+		if (auto corner = grid.findCorner(6, {1, 1})) {
+			br = *corner;
+			brOffset = PointF{-3, -3};
 			mod2Pix = Mod2Pix(dimension, brOffset, {fp.tl, fp.tr, br, fp.bl});
 		}
 	}
@@ -984,8 +988,8 @@ DetectorResults SampleRMQR(const BitMatrix& image, const ConcentricPattern& fp)
 		br = mod2Pix(centered(PointI{dim.x - 1, dim.y - 1}));
 	}
 
-	apP.set(apM.size() - 1, 0, tr);
-	apP.set(apM.size() - 1, 1, br);
+	apP.set(Size(apM) - 1, 0, tr);
+	apP.set(Size(apM) - 1, 1, br);
 	if (tr && br)
 		mod2Pix = PerspectiveTransform(Rectangle(dim.x, dim.y, 0.5), {*apP(0, 0), *tr, *br, *apP(0, 1)});
 

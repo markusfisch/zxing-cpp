@@ -62,8 +62,13 @@ std::optional<double> ReedSolomonDecode(RSField field, std::span<uint8_t> codewo
 std::optional<double> ReedSolomonDecode(RSField field, std::span<int> codeword, int numECC, std::span<const int> erasures)
 {
 #if ZXING_ENABLE_PDF417
-	if (field == RSField::PDF417)
-		return UEC(rs::decode(GetGFPDF417(), codeword, numECC, erasures), numECC);
+	if (field == RSField::PDF417) {
+		auto result = rs::decode(GetGFPDF417(), codeword, numECC, erasures);
+		// ISO/IEC 15438, 5.7.2 recommends reserving two EC codewords when correcting erasures.
+		if (result && !erasures.empty() && *result > numECC - 2)
+			return std::nullopt;
+		return UEC(result, numECC);
+	}
 	else
 #endif
 		return UEC(rs::decode(GetGF2n(field), codeword, numECC, erasures), numECC);
