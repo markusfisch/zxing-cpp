@@ -226,19 +226,29 @@ BarcodesData DoDecode(const std::vector<std::unique_ptr<RowReader>>& readers, co
 	}
 
 out:
-	// remove all symbols with insufficient line count
-	std::erase_if(res, [&](auto&& r) { return r.lineCount < minLineCount; });
+	// remove all symbols with insufficient line count and all UPCE symbols without addon that are too thin (often found inside
+	// tilted EAN-13)
+	if (minLineCount > 1)
+		std::erase_if(res, [&](auto&& r) {
+			return r.lineCount < minLineCount
+				   || (r.format == BarcodeFormat::UPCE && Size(r.content.bytes) == 13 && AspectRatio(r.position) > 40);
+		});
 
-	// if symbols overlap, remove the one with a lower line count
+	// if symbols overlap or contradict each other, remove the weaker one
 	for (auto a = res.begin(); a != res.end(); ++a)
 		for (auto b = std::next(a); b != res.end(); ++b)
 			if (HaveIntersectingBoundingBoxes(a->position, b->position))
 				*(a->lineCount < b->lineCount ? a : b) = BarcodeData();
+			else if (a->isContradictedBy(*b, true))
+				*a = BarcodeData();
+			else if (b->isContradictedBy(*a, true))
+				*b = BarcodeData();
 
 	std::erase_if(res, [](auto&& r) { return r.format == BarcodeFormat::None; });
 
 #ifdef PRINT_DEBUG
-	SaveAsPBM(dbg, rotate ? "od-log-r.pnm" : "od-log.pnm");
+	static int i = 0;
+	SaveAsPBM(dbg, (rotate ? "od-log-r" : "od-log") + std::to_string(i++) + ".pnm");
 #endif
 
 	return res;
